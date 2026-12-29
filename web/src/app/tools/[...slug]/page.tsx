@@ -53,7 +53,7 @@ export default async function ToolPage({ params }: Props) {
   const near = await related(s);
   const gh = s.gh && !("missing" in s.gh) ? s.gh : null;
   const remote = s.remotes.find((r) => r.type === "streamable-http") ?? s.remotes[0];
-  const npm = s.packages.find((p) => p.registry === "npm");
+  const npmCommand = s.packages.find((p) => p.registry === "npm" && p.npmCommand)?.npmCommand;
   const short = (s.name.split("/").pop() ?? "server").replace(/[^a-z0-9-]/gi, "-").toLowerCase();
   const live = s.live ? liveLabel(s.live) : null;
   const pageUrl = SITE_URL + toolPath(s.name);
@@ -214,7 +214,7 @@ export default async function ToolPage({ params }: Props) {
           </ul>
         )}
 
-        {(remote || npm) && (
+        {(remote || npmCommand) && (
           <>
             <h2>Connect</h2>
             {remote && !remote.url.includes("{") && (
@@ -222,9 +222,9 @@ export default async function ToolPage({ params }: Props) {
                 <code>{`claude mcp add --transport http ${short} ${remote.url}`}</code>
               </pre>
             )}
-            {npm && (
+            {npmCommand && (
               <pre>
-                <code>{`npx -y ${npm.id}`}</code>
+                <code>{npmCommand}</code>
               </pre>
             )}
             <p className="muted">

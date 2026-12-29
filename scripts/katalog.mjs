@@ -6,6 +6,8 @@
 
 import { mkdir, writeFile } from "node:fs/promises";
 
+import { catalogPackage } from "./package-signals.mjs";
+
 const REGISTRY = "https://registry.modelcontextprotocol.io/v0/servers";
 const PAGE = 100;
 const max = process.argv.includes("--max") ? Number(process.argv[process.argv.indexOf("--max") + 1]) : Infinity;
@@ -46,7 +48,7 @@ do {
       repo: repoOf(s),
       website: s.websiteUrl ?? null,
       remotes: (s.remotes ?? []).map((r) => ({ type: r.type, url: r.url })),
-      packages: (s.packages ?? []).map((p) => ({ registry: p.registryType, id: p.identifier })),
+      packages: (s.packages ?? []).map(catalogPackage),
       status: meta.status ?? null,
       updatedAt: meta.updatedAt ?? meta.publishedAt ?? null,
     });

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { parseNpm, parsePypi, parseDownloads, npmPath, npmBatches, request, pool, attachPypiDownloads } from "../scripts/packages.mjs";
 import { normalizePypi, weekWindow, countsByName, readPypiDownloads, QUERY, MAX_BYTES_BILLED } from "../scripts/pypi-bigquery.mjs";
 import { buildIndex } from "../scripts/build-index.mjs";
-import { mergePackages, packageFacts } from "../scripts/package-signals.mjs";
+import { catalogPackage, mergePackages, packageFacts } from "../scripts/package-signals.mjs";
 import { PACKAGE_COLUMNS, packageCells, csvCell } from "../web/src/lib/packages-csv.ts";
 
 const f = JSON.parse(readFileSync(new URL("./fixtures/packages.json", import.meta.url), "utf8"));
@@ -172,4 +172,33 @@ test("a fresh query wins over the last snapshot; a failed one falls back to it",
   assert.equal(failed.source, "carried");
   assert.match(failed.error, /quota/);
   assert.deepEqual([pypi.a.weeklyDownloads, pypi.a.downloadsCheckedAt], [7, "2026-10-12T05:00:00.000Z"]);
+});
+
+function command(p) {
+  const stored = JSON.parse(JSON.stringify(catalogPackage(p)));
+  return mergePackages([stored], null)[0].npmCommand;
+}
+
+const fixed = (value) => ({ type: "positional", value });
+const example = { registryType: "npm", identifier: "@example/cli", transport: { type: "stdio" } };
+
+test("preserve positional order through a catalog round trip", () => {
+  assert.equal(command(example), "npx -y @example/cli");
+  assert.equal(command({ ...example, packageArguments: [fixed("mcp")] }), "npx -y @example/cli mcp");
+  assert.equal(command({ ...example, packageArguments: [fixed("serve"), fixed("v2.1")] }), "npx -y @example/cli serve v2.1");
+});
+
+test("no partial commands, user inputs, names, placeholders or shell fragments", () => {
+  for (const arg of [null, { type: "positional", valueHint: "input" }, { type: "named", value: "x" },
+    { ...fixed("value"), isSecret: true }, { ...fixed("input"), variables: { input: {} } },
+    ...["", "{input}", "<name>", "${name}", "a b", "a;b", "a|b", "a\nb", "--option", 3].map(fixed)]) {
+    assert.equal(command({ ...example, packageArguments: [fixed("ok"), arg] }), undefined);
+  }
+  assert.equal(command({ ...example, packageArguments: "mcp" }), undefined);
+  assert.equal(command({ ...example, identifier: "bad id" }), undefined);
+  assert.equal(command({ ...example, transport: { type: "sse" } }), undefined);
+});
+
+test("non-npm metadata stays unchanged", () => {
+  assert.deepEqual(catalogPackage({ registryType: "pypi", identifier: "example" }), { registry: "pypi", id: "example" });
 });
