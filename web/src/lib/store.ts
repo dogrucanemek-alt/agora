@@ -40,7 +40,7 @@ export type Server = {
   repo: string | null;
   website: string | null;
   remotes: { type: string; url: string }[];
-  packages: { registry: string; id: string; signal?: PackageSignal | null }[];
+  packages: { registry: string; id: string; npmCommand?: string; signal?: PackageSignal | null }[];
   status: string | null;
   updatedAt: string | null;
   host?: string | null;
